@@ -3,94 +3,98 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Play, ExternalLink, Zap, Copy, Check, Code2, Rocket, Settings } from "lucide-react"
+import { Play, ExternalLink, Zap, ChevronDown, ChevronUp, FolderTree, Route, Layers } from "lucide-react"
 
 interface ApiEndpoint {
   name: string
   method: string
   path: string
+  file: string
   description: string
-  body?: object
+  category: "static" | "dynamic-single" | "dynamic-multi" | "catch-all" | "index"
 }
 
 const endpoints: ApiEndpoint[] = [
   {
-    name: "Info",
+    name: "Hello",
     method: "GET",
-    path: "/api/info",
-    description: "Returns function metadata including runtime and version info",
+    path: "/hello",
+    file: "cloud-functions/hello.py",
+    description: "Static route — file name maps directly to path",
+    category: "static",
   },
   {
-    name: "Get User",
+    name: "List Posts",
     method: "GET",
-    path: "/api/users/42",
-    description: "Fetch a user by dynamic URL path parameter",
+    path: "/api/posts",
+    file: "cloud-functions/api/posts/index.py",
+    description: "index.py serves as the default handler for a directory",
+    category: "index",
   },
   {
-    name: "Create User",
-    method: "POST",
-    path: "/api/users",
-    description: "Create a new user with JSON request body",
-    body: { username: "alice", email: "alice@example.com" },
+    name: "User by ID",
+    method: "GET",
+    path: "/api/users/u-42",
+    file: "cloud-functions/api/users/[userId].py",
+    description: "[userId] captures a single dynamic segment",
+    category: "dynamic-single",
   },
   {
-    name: "Search",
+    name: "User's Post",
     method: "GET",
-    path: "/api/search?q=python&limit=3",
-    description: "Search with query parameters and pagination support",
+    path: "/api/users/u-42/posts/p-7",
+    file: "cloud-functions/api/users/[userId]/posts/[postId].py",
+    description: "Nested dynamic params: [userId] and [postId]",
+    category: "dynamic-multi",
+  },
+  {
+    name: "File Access",
+    method: "GET",
+    path: "/api/files/docs/guide/intro.md",
+    file: "cloud-functions/api/files/[[path]].py",
+    description: "[[path]] catches all remaining path segments",
+    category: "catch-all",
   },
 ]
+
+const categoryLabels: Record<string, string> = {
+  "static": "Static Routes",
+  "index": "Index Routes",
+  "dynamic-single": "Single Dynamic Param [param]",
+  "dynamic-multi": "Multiple Dynamic Params",
+  "catch-all": "Catch-All Routes [[param]]",
+}
+
+const categoryOrder = ["static", "index", "dynamic-single", "dynamic-multi", "catch-all"]
 
 export default function Home() {
   const [results, setResults] = useState<Record<string, { data: string; status: number } | null>>({})
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
-  const [copied, setCopied] = useState(false)
+  const [expandedCode, setExpandedCode] = useState<string | null>(null)
 
   const handleApiCall = async (endpoint: ApiEndpoint) => {
-    const key = `${endpoint.method}:${endpoint.path}`
+    const key = endpoint.path
     setLoadingStates(prev => ({ ...prev, [key]: true }))
-    const options: RequestInit = {
-      method: endpoint.method,
-      headers: { "Content-Type": "application/json" },
-    }
-    if (endpoint.body) {
-      options.body = JSON.stringify(endpoint.body)
-    }
-    const response = await fetch(endpoint.path, options)
+    const response = await fetch(endpoint.path)
     const data = await response.json()
-    setResults(prev => ({
-      ...prev,
-      [key]: { data: JSON.stringify(data, null, 2), status: response.status },
-    }))
+    setResults(prev => ({ ...prev, [key]: { data: JSON.stringify(data, null, 2), status: response.status } }))
     setLoadingStates(prev => ({ ...prev, [key]: false }))
   }
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(codeExample)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  const codeExample = `import json
-import time
-from http.server import BaseHTTPRequestHandler
-
-class handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps({
-            "message": "Hello from Python Cloud Function!",
-            "timestamp": time.time()
-        }).encode('utf-8'))`
+  const grouped = categoryOrder.map(cat => ({
+    category: cat,
+    label: categoryLabels[cat],
+    items: endpoints.filter(e => e.category === cat),
+  }))
 
   return (
     <div className="min-h-screen bg-black text-white relative overflow-hidden">
+      {/* Grid Background */}
+      <div className="grid-background" />
+
       {/* Background Gradient Orbs */}
-      <div className="gradient-orb gradient-orb-primary w-[600px] h-[600px] -top-[200px] -left-[200px] animate-pulse-glow" />
-      <div className="gradient-orb gradient-orb-secondary w-[500px] h-[500px] top-[30%] -right-[150px] animate-pulse-glow animation-delay-200" />
-      <div className="gradient-orb gradient-orb-primary w-[400px] h-[400px] bottom-[10%] left-[20%] animate-pulse-glow animation-delay-400" />
+      <div className="gradient-orb gradient-orb-primary w-[600px] h-[600px] -top-[200px] -left-[150px] animate-pulse-glow" />
+      <div className="gradient-orb gradient-orb-secondary w-[400px] h-[400px] top-[40%] -right-[100px] animate-pulse-glow animation-delay-200" />
 
       {/* Python Pattern Decoration */}
       <svg className="python-pattern top-[15%] right-[10%]" viewBox="0 0 110 110" fill="currentColor">
@@ -105,7 +109,7 @@ class handler(BaseHTTPRequestHandler):
               href="https://github.com/TencentEdgeOne/python-handler-template"
               target="_blank"
               rel="noopener noreferrer"
-              className="icon-glow text-gray-400 hover:text-white transition-colors p-2"
+              className="icon-glow text-gray-400 hover:text-[#3776AB] transition-colors p-2"
               aria-label="GitHub"
             >
               <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -118,161 +122,178 @@ class handler(BaseHTTPRequestHandler):
 
       {/* Main Content */}
       <main className="container mx-auto px-6 py-16 relative z-10">
-        <div className="max-w-4xl mx-auto text-center space-y-12">
+        <div className="max-w-4xl mx-auto space-y-10">
           {/* Hero Section */}
-          <div className="space-y-6 animate-fade-in-up">
+          <div className="text-center space-y-6 animate-fade-in-up">
             {/* Title */}
             <h1 className="text-5xl md:text-6xl font-bold leading-tight">
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-white via-white to-gray-400">
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-[#3776AB] via-[#5A9FD4] to-white">
                 Python
               </span>
-              <span className="text-white/60"> + EdgeOne Pages</span>
+              <span className="text-white/70"> + EdgeOne Pages</span>
             </h1>
 
-            {/* Subtitle with underline decoration */}
-            <div className="relative inline-block">
-              <p className="text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
-                Deploy lightweight Python serverless functions on EdgeOne Pages without any web framework dependency. 
-                <span className="text-[#3776AB]"> Pure Python</span>, 
-                <span className="text-[#FFD43B]"> maximum performance</span>.
-              </p>
-            </div>
+            {/* Subtitle */}
+            <p className="text-lg text-gray-400 max-w-3xl mx-auto leading-relaxed">
+              File-based routing for Python functions. Each <code className="text-[#3776AB] bg-[#3776AB]/10 px-1.5 py-0.5 rounded">.py</code> file
+              in <code className="text-[#3776AB] bg-[#3776AB]/10 px-1.5 py-0.5 rounded">cloud-functions/</code> automatically
+              maps to an HTTP endpoint.
+            </p>
           </div>
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center animate-fade-in-up animation-delay-100">
             <a href="https://edgeone.ai/pages/new?from=github&template=python-handler-template" target="_blank" rel="noopener noreferrer">
-              <Button size="lg" className="btn-primary px-8 py-6 text-lg rounded-xl cursor-pointer">
+              <Button size="lg" className="btn-primary px-8 py-6 text-lg rounded-lg cursor-pointer">
                 <Zap className="w-5 h-5 mr-2" />
                 One-Click Deployment
               </Button>
             </a>
             <a href="https://pages.edgeone.ai/document/python" target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" size="lg" className="btn-outline px-8 py-6 text-lg rounded-xl cursor-pointer">
+              <Button variant="outline" size="lg" className="btn-outline px-8 py-6 text-lg rounded-lg cursor-pointer">
                 <ExternalLink className="w-5 h-5 mr-2" />
                 View Documentation
               </Button>
             </a>
           </div>
 
-          {/* Code Block */}
-          <div className="code-block text-left animate-fade-in-up animation-delay-200">
-            <div className="code-block-header">
-              <svg className="w-5 h-5 text-[#3776AB]" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm-.5 4.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm5.5 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/>
-              </svg>
-              <span className="text-sm font-mono text-gray-400 flex-1">
-                cloud-functions/api/[[default]].py
-              </span>
-              <button 
-                onClick={handleCopy}
-                className="p-1.5 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
-                aria-label="Copy code"
-              >
-                {copied ? (
-                  <Check className="w-4 h-4 text-green-400" />
-                ) : (
-                  <Copy className="w-4 h-4 text-gray-400" />
-                )}
-              </button>
-            </div>
-            <pre className="text-sm text-gray-200 font-mono leading-relaxed p-4 overflow-x-auto">
-              <code>{codeExample}</code>
-            </pre>
-          </div>
+          {/* File Structure Card */}
+          <Card className="glass-card border-0 animate-fade-in-up animation-delay-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2 text-gray-400">
+                <FolderTree className="w-4 h-4 text-[#3776AB]" />
+                File-Based Routing Structure
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <pre className="file-tree text-sm leading-relaxed overflow-x-auto">
+{`cloud-functions/
+├── hello.py                              → GET /hello
+├── api/
+│   ├── posts/
+│   │   └── index.py                      → GET /api/posts
+│   ├── users/
+│   │   ├── [userId].py                   → GET /api/users/:userId
+│   │   └── [userId]/
+│   │       └── posts/
+│   │           └── [postId].py           → GET /api/users/:userId/posts/:postId
+│   └── files/
+│       └── [[path]].py                   → GET /api/files/*path (catch-all)`}
+              </pre>
+            </CardContent>
+          </Card>
 
-          {/* API Endpoints */}
-          <div className="space-y-4 animate-fade-in-up animation-delay-300">
-            <h2 className="text-lg font-semibold text-gray-300 pb-2 border-b border-[#3776AB]/20">
-              API Endpoints
-            </h2>
-            {endpoints.map(endpoint => {
-              const key = `${endpoint.method}:${endpoint.path}`
-              const result = results[key]
-              const isLoading = loadingStates[key]
+          {/* API Endpoints by Category */}
+          <div className="space-y-6 animate-fade-in-up animation-delay-300">
+            {grouped.map(group => (
+              <div key={group.category} className="space-y-3">
+                <h2 className="category-header">
+                  {group.label}
+                </h2>
+                {group.items.map(endpoint => {
+                  const key = endpoint.path
+                  const result = results[key]
+                  const isLoading = loadingStates[key]
+                  const isExpanded = expandedCode === key
 
-              return (
-                <div key={key} className="route-card p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`method-badge ${endpoint.method === "POST" ? "method-post" : "method-get"}`}>
-                          {endpoint.method}
-                        </span>
-                        <span className="font-mono text-sm text-gray-200">{endpoint.path}</span>
+                  return (
+                    <div key={key} className="route-card p-4 space-y-3">
+                      {/* Endpoint header */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="method-badge">
+                              {endpoint.method}
+                            </span>
+                            <span className="font-mono text-sm text-gray-200">{endpoint.path}</span>
+                          </div>
+                          <p className="text-xs text-gray-500">{endpoint.description}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setExpandedCode(isExpanded ? null : key)}
+                            className="text-xs text-gray-500 hover:text-[#3776AB] flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <span className="font-mono">{endpoint.file.split("/").pop()}</span>
+                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                          </button>
+                          <Button
+                            size="sm"
+                            onClick={() => handleApiCall(endpoint)}
+                            disabled={isLoading}
+                            className="btn-primary rounded cursor-pointer"
+                          >
+                            {isLoading ? (
+                              <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin mr-1" />
+                            ) : (
+                              <Play className="w-3 h-3 mr-1" />
+                            )}
+                            Call
+                          </Button>
+                        </div>
                       </div>
-                      <p className="text-xs text-gray-500">{endpoint.description}</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => handleApiCall(endpoint)}
-                      disabled={isLoading}
-                      className="btn-primary rounded cursor-pointer"
-                    >
-                      {isLoading ? (
-                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin mr-1" />
-                      ) : (
-                        <Play className="w-3 h-3 mr-1" />
+
+                      {/* Expandable source file path */}
+                      {isExpanded && (
+                        <div className="bg-[#0d1117] rounded px-3 py-2 border border-[#3776AB]/10">
+                          <p className="text-xs text-gray-400 font-mono flex items-center gap-2">
+                            <svg className="w-4 h-4 text-[#3776AB]" viewBox="0 0 110 110" fill="currentColor">
+                              <path d="M54.5 0C26.55 0 28.3 12.23 28.3 12.23l.03 12.66h26.67v3.8H17.03S0 26.11 0 54.7c0 28.59 14.85 27.57 14.85 27.57h8.86V69.06s-.48-14.85 14.6-14.85h25.13s14.14.23 14.14-13.66V14.74S79.25 0 54.5 0zM40.17 8.52a4.67 4.67 0 110 9.34 4.67 4.67 0 010-9.34z"/>
+                            </svg>
+                            {endpoint.file}
+                          </p>
+                        </div>
                       )}
-                      Call
-                    </Button>
-                  </div>
 
-                  {endpoint.body && (
-                    <div className="request-body px-3 py-2 text-left">
-                      <p className="text-xs text-yellow-500/70 mb-1 font-medium">Request Body:</p>
-                      <pre className="text-xs text-yellow-300 font-mono whitespace-pre">
-{JSON.stringify(endpoint.body, null, 2)}
-                      </pre>
+                      {/* Result */}
+                      {result && (
+                        <div className="api-response">
+                          <div className="px-3 py-2 border-b border-green-500/20">
+                            <p className="text-xs text-gray-500 font-mono">
+                              Response {result.status > 0 ? `(${result.status})` : ""}
+                            </p>
+                          </div>
+                          <pre className="p-3 text-xs overflow-x-auto">
+                            {result.data}
+                          </pre>
+                        </div>
+                      )}
                     </div>
-                  )}
-
-                  {result && (
-                    <div className="api-response text-left">
-                      <div className="px-3 py-2 border-b border-green-500/20">
-                        <p className="text-xs text-gray-500 font-mono">
-                          Response {result.status > 0 ? `(${result.status})` : ""}
-                        </p>
-                      </div>
-                      <pre className="p-3 text-xs overflow-x-auto whitespace-pre">
-{result.data}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                  )
+                })}
+              </div>
+            ))}
           </div>
 
           {/* Features Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16">
-            <div className="feature-card p-6 text-center animate-fade-in-up animation-delay-100">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-gradient-to-br from-[#3776AB]/20 to-[#3776AB]/5 flex items-center justify-center">
-                <Zap className="w-6 h-6 text-[#3776AB]" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-12">
+            <div className="feature-card p-5 animate-fade-in-up animation-delay-100">
+              <div className="w-10 h-10 mb-4 rounded-lg bg-[#3776AB]/15 flex items-center justify-center">
+                <FolderTree className="w-5 h-5 text-[#3776AB]" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">Lightweight</h3>
+              <h3 className="font-semibold mb-2">File-Based Routing</h3>
               <p className="text-gray-400 text-sm leading-relaxed">
-                No framework overhead, pure Python function with minimal dependencies
+                Intuitive routing based on file system structure
               </p>
             </div>
 
-            <div className="feature-card p-6 text-center animate-fade-in-up animation-delay-200">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-gradient-to-br from-[#FFD43B]/20 to-[#FFD43B]/5 flex items-center justify-center">
-                <Rocket className="w-6 h-6 text-[#FFD43B]" />
+            <div className="feature-card p-5 animate-fade-in-up animation-delay-200">
+              <div className="w-10 h-10 mb-4 rounded-lg bg-[#3776AB]/15 flex items-center justify-center">
+                <Route className="w-5 h-5 text-[#FFD43B]" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">Fast Cold Start</h3>
+              <h3 className="font-semibold mb-2">Dynamic Routes</h3>
               <p className="text-gray-400 text-sm leading-relaxed">
-                Minimal dependencies ensure quick initialization and rapid response
+                Support for params, nested params, and catch-all
               </p>
             </div>
 
-            <div className="feature-card p-6 text-center animate-fade-in-up animation-delay-300">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-gradient-to-br from-[#3776AB]/20 to-[#FFD43B]/10 flex items-center justify-center">
-                <Settings className="w-6 h-6 text-white" />
+            <div className="feature-card p-5 animate-fade-in-up animation-delay-300">
+              <div className="w-10 h-10 mb-4 rounded-lg bg-[#3776AB]/15 flex items-center justify-center">
+                <Layers className="w-5 h-5 text-[#FFD43B]" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">Full Control</h3>
+              <h3 className="font-semibold mb-2">Pure Python</h3>
               <p className="text-gray-400 text-sm leading-relaxed">
-                Direct access to request and response objects for complete flexibility
+                No framework overhead, standard BaseHTTPRequestHandler
               </p>
             </div>
           </div>
@@ -288,7 +309,7 @@ class handler(BaseHTTPRequestHandler):
               href="https://pages.edgeone.ai" 
               target="_blank" 
               rel="noopener noreferrer"
-              className="text-gray-400 hover:text-white transition-colors flex items-center gap-1"
+              className="text-gray-400 hover:text-[#3776AB] transition-colors flex items-center gap-1"
             >
               <img src="/eo-logo-blue.svg" alt="EdgeOne" width={16} height={16} />
               EdgeOne Pages

@@ -1,13 +1,13 @@
 # Python Cloud Functions on EdgeOne Pages - Handler Mode
 
-A function request demonstration website based on Next.js + Tailwind CSS, showcasing how to deploy Python Cloud Functions using Handler Mode on EdgeOne Pages with BaseHTTPRequestHandler.
+A function request demonstration website based on Next.js + Tailwind CSS, showcasing how to deploy Python Cloud Functions using Handler Mode on EdgeOne Pages with file-based routing.
 
 ## 🚀 Features
 
-- **Standard Python Handler**: Uses Python's built-in `BaseHTTPRequestHandler` for request/response handling
+- **File-Based Routing**: Python handler files map directly to API endpoints, just like Next.js file routing
 - **Modern UI Design**: Adopts black background with white text theme, using #1c66e5 as accent color
 - **Real-time API Demo**: Integrated Python backend with interactive API call testing for all route types
-- **No Framework Dependency**: Pure Python function without Flask, FastAPI, or other frameworks
+- **Multiple Route Patterns**: Supports static, index, dynamic, nested dynamic, and catch-all routes
 - **TypeScript Support**: Complete type definitions and type safety
 
 ## 🛠️ Tech Stack
@@ -25,15 +25,24 @@ A function request demonstration website based on Next.js + Tailwind CSS, showca
 
 ### Backend
 - **Python 3.9+** - Cloud Functions runtime
-- **Handler Mode** - BaseHTTPRequestHandler-based Python functions on EdgeOne Pages
+- **Handler Mode** - File-based routing for Python functions on EdgeOne Pages
 
 ## 📁 Project Structure
 
 ```
 python-handler-template/
 ├── cloud-functions/                # Python Cloud Functions source
+│   ├── hello.py                   # Static route → GET /hello
 │   └── api/
-│       └── [[default]].py         # Main function entry (catch-all handler)
+│       ├── posts/
+│       │   └── index.py           # Index route → GET /api/posts
+│       ├── users/
+│       │   ├── [userId].py        # Dynamic param → GET /api/users/:userId
+│       │   └── [userId]/
+│       │       └── posts/
+│       │           └── [postId].py # Nested params → GET /api/users/:userId/posts/:postId
+│       └── files/
+│           └── [[path]].py        # Catch-all → GET /api/files/*path
 ├── src/
 │   ├── app/                       # Next.js App Router
 │   │   ├── globals.css           # Global styles
@@ -82,32 +91,27 @@ edgeone pages build
 
 ## 🎯 Core Features
 
-### 1. API Endpoints
+### 1. File-Based Python Routing
 
-The `cloud-functions/api/[[default]].py` catch-all handler provides:
+The `cloud-functions/` directory maps directly to API routes:
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/` | Root endpoint, returns greeting |
-| GET | `/api/health` | Health check |
-| GET | `/api/info` | Function information |
-| GET | `/api/time` | Current server time |
-| GET | `/api/echo` | Echo request info |
-| POST | `/api/echo` | Echo POST request |
-| POST | `/api/json` | Handle JSON body |
-| GET | `/api/users/:id` | Get user by ID |
-| POST | `/api/users` | Create new user |
-| GET | `/api/search?q=...` | Search with query parameters |
+| File | Route | Pattern |
+|------|-------|---------|
+| `hello.py` | `GET /hello` | Static route |
+| `api/posts/index.py` | `GET /api/posts` | Index route |
+| `api/users/[userId].py` | `GET /api/users/:userId` | Dynamic parameter |
+| `api/users/[userId]/posts/[postId].py` | `GET /api/users/:userId/posts/:postId` | Nested dynamic parameters |
+| `api/files/[[path]].py` | `GET /api/files/*path` | Catch-all route |
 
 ### 2. Interactive API Demo
 
 - Click "Call" to test each API endpoint in real-time
 - View JSON response with syntax highlighting
-- Supports both GET and POST requests
+- Expandable source file path display
 
 ### 3. Handler Convention
 
-The Python handler file uses the standard `BaseHTTPRequestHandler` class:
+Each Python file exports a standard `handler` class:
 
 ```python
 import json
@@ -163,7 +167,7 @@ Uses `class-variance-authority` to manage component style variants with multiple
 Create `cloud-functions/` folder in project root and add Python handler files:
 
 ```python
-# cloud-functions/api/[[default]].py
+# cloud-functions/hello.py
 import json
 import time
 from http.server import BaseHTTPRequestHandler

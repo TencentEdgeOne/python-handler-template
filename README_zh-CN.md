@@ -1,13 +1,13 @@
 # Python Cloud Functions on EdgeOne Pages - Handler Mode
 
-一个基于 Next.js + Tailwind CSS 的函数请求演示网站，展示如何在 EdgeOne Pages 上使用 Handler 模式部署 Python 云函数，基于 BaseHTTPRequestHandler 实现。
+一个基于 Next.js + Tailwind CSS 的函数请求演示网站，展示如何在 EdgeOne Pages 上使用 Handler 模式部署 Python 云函数，支持基于文件的路由系统。
 
 ## 🚀 特性
 
-- **标准 Python Handler**：使用 Python 内置的 `BaseHTTPRequestHandler` 处理请求/响应
+- **文件路由系统**：Python 处理函数文件直接映射为 API 端点，类似 Next.js 的文件路由
 - **现代化 UI 设计**：采用黑底白字主题，使用 #1c66e5 作为点缀色
 - **实时 API 演示**：集成 Python 后端，支持所有路由类型的交互式调用测试
-- **无框架依赖**：纯 Python 函数，无需 Flask、FastAPI 或其他框架
+- **多种路由模式**：支持静态路由、索引路由、动态参数、嵌套动态参数和 Catch-all 路由
 - **TypeScript 支持**：完整的类型定义和类型安全
 
 ## 🛠️ 技术栈
@@ -25,15 +25,24 @@
 
 ### 后端
 - **Python 3.9+** - 云函数运行时
-- **Handler 模式** - EdgeOne Pages 上基于 BaseHTTPRequestHandler 的 Python 函数
+- **Handler 模式** - EdgeOne Pages 上基于文件的 Python 函数路由
 
 ## 📁 项目结构
 
 ```
 python-handler-template/
 ├── cloud-functions/                # Python 云函数源码
+│   ├── hello.py                   # 静态路由 → GET /hello
 │   └── api/
-│       └── [[default]].py         # 主函数入口（catch-all 处理器）
+│       ├── posts/
+│       │   └── index.py           # 索引路由 → GET /api/posts
+│       ├── users/
+│       │   ├── [userId].py        # 动态参数 → GET /api/users/:userId
+│       │   └── [userId]/
+│       │       └── posts/
+│       │           └── [postId].py # 嵌套动态参数 → GET /api/users/:userId/posts/:postId
+│       └── files/
+│           └── [[path]].py        # Catch-all → GET /api/files/*path
 ├── src/
 │   ├── app/                       # Next.js App Router
 │   │   ├── globals.css           # 全局样式
@@ -82,32 +91,27 @@ edgeone pages build
 
 ## 🎯 核心功能
 
-### 1. API 端点
+### 1. 基于文件的 Python 路由
 
-`cloud-functions/api/[[default]].py` catch-all 处理器提供：
+`cloud-functions/` 目录直接映射为 API 路由：
 
-| 方法 | 路径 | 描述 |
+| 文件 | 路由 | 模式 |
 |------|------|------|
-| GET | `/api/` | 根端点，返回问候语 |
-| GET | `/api/health` | 健康检查 |
-| GET | `/api/info` | 函数信息 |
-| GET | `/api/time` | 当前服务器时间 |
-| GET | `/api/echo` | 回显请求信息 |
-| POST | `/api/echo` | 回显 POST 请求 |
-| POST | `/api/json` | 处理 JSON 请求体 |
-| GET | `/api/users/:id` | 根据 ID 获取用户 |
-| POST | `/api/users` | 创建新用户 |
-| GET | `/api/search?q=...` | 带查询参数的搜索 |
+| `hello.py` | `GET /hello` | 静态路由 |
+| `api/posts/index.py` | `GET /api/posts` | 索引路由 |
+| `api/users/[userId].py` | `GET /api/users/:userId` | 动态参数 |
+| `api/users/[userId]/posts/[postId].py` | `GET /api/users/:userId/posts/:postId` | 嵌套动态参数 |
+| `api/files/[[path]].py` | `GET /api/files/*path` | Catch-all 路由 |
 
 ### 2. 交互式 API 演示
 
 - 点击 "Call" 按钮实时测试每个 API 端点
 - 查看 JSON 响应结果
-- 支持 GET 和 POST 请求
+- 可展开查看源文件路径
 
 ### 3. Handler 约定
 
-Python 处理函数使用标准的 `BaseHTTPRequestHandler` 类：
+每个 Python 文件导出标准的 `handler` 类：
 
 ```python
 import json
@@ -163,7 +167,7 @@ class handler(BaseHTTPRequestHandler):
 在项目根目录创建 `cloud-functions/` 文件夹，添加 Python 处理函数：
 
 ```python
-# cloud-functions/api/[[default]].py
+# cloud-functions/hello.py
 import json
 import time
 from http.server import BaseHTTPRequestHandler
