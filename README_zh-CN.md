@@ -143,7 +143,7 @@ class handler(BaseHTTPRequestHandler):
 
 ## 📚 文档入口
 
-- **EdgeOne Pages 官方文档**：[https://pages.edgeone.ai/document/python-functions](https://pages.edgeone.ai/document/python-functions)
+- **EdgeOne Pages 官方文档**：[https://pages.edgeone.ai/document/python](https://pages.edgeone.ai/document/python)
 - **Next.js 文档**：[https://nextjs.org/docs](https://nextjs.org/docs)
 - **Tailwind CSS 文档**：[https://tailwindcss.com/docs](https://tailwindcss.com/docs)
 - **Python 文档**：[https://docs.python.org/3](https://docs.python.org/3)

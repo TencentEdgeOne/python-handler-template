@@ -143,7 +143,7 @@ Uses `class-variance-authority` to manage component style variants with multiple
 
 ## 📚 Documentation
 
-- **EdgeOne Pages Official Docs**: [https://pages.edgeone.ai/document/python-functions](https://pages.edgeone.ai/document/python-functions)
+- **EdgeOne Pages Official Docs**: [https://pages.edgeone.ai/document/python](https://pages.edgeone.ai/document/python)
 - **Next.js Documentation**: [https://nextjs.org/docs](https://nextjs.org/docs)
 - **Tailwind CSS Documentation**: [https://tailwindcss.com/docs](https://tailwindcss.com/docs)
 - **Python Documentation**: [https://docs.python.org/3](https://docs.python.org/3)
